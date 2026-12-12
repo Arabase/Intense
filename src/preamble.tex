@@ -36,6 +36,7 @@
 \newcommand{\sep}{\textrussian{\,/\,}}
 % Макрос для глаголов: сначала Настоящее (слева), затем Прошедшее (справа)
 \newcommand{\vb}[2]{\ar{#1} \sep{} \ar{#2}}
+\newcommand{\desc}[1]{{\scriptsize\linespread{0.85}\selectfont #1\par}}
 
 \newcommand{\loadmodule}[1]{%
 	\IfFileExists{src/#1.tex}{\input{src/#1}}{%
@@ -182,3 +183,87 @@
   \end{center}
   \vspace{-0.1cm}%
 }
+
+% Заголовок грамматической таблицы: \gramtheme{1}{Название}{العنوان}
+\newcommand{\gramtheme}[3]{%
+	\bookmarksetup{depth=-1}%
+	\addcontentsline{toc}{section}{Таблица №#1: #2 (\texorpdfstring{\textarabic{#3}}{#3})}%
+	\bookmarksetup{depth=3}%
+	\bookmark[page=\numexpr\ReadonlyShipoutCounter+1\relax, view=Fit, level=1]{Таблица №#1: #2 (\texorpdfstring{\textarabic{#3}}{#3})}%
+	\begin{center}
+		{\large \textbf{Таблица №#1: #2} (\ar{#3})}
+	\end{center}
+	\vspace{-0.15cm}%
+}
+
+
+% Шапка таблицы спряжения глаголов (зеркальная: справа налево)
+\newcommand{\gramheadvb}{%
+	\hline
+	\textbf{Особенности форм} & 
+	\textbf{Повеление} \newline \textarabic{الْأَمْرُ} & 
+	\textbf{Усеч. (с \ar{لَمْ})} \newline \textarabic{الْمُضَارِعُ الْمَجْزُومُ} & 
+	\textbf{Сослаг. (с \ar{لَنْ})} \newline \textarabic{الْمُضَارِعُ الْمَنْصُوبُ} & 
+	\textbf{Наст. (Изъяв.)} \newline \textarabic{الْمُضَارِعُ الْمَرْفُوعُ} & 
+	\textbf{Прошедшее} \newline \textarabic{الْمَاضِي} & 
+	\textbf{Местоим.} \newline \textarabic{الضَّمِيرُ} & 
+	\textbf{Лицо \sep{} Ч.} \\
+	\hline
+	\hline
+}
+
+% Разделитель лиц в таблице спряжения
+% Разделитель в грамматических таблицах (по умолчанию 8 столбцов)
+\NewExpandableDocumentCommand{\gramsec}{O{8} m m}{%
+	\multicolumn{#1}{|c|}{\footnotesize \textbf{#2} — \ar{#3}} \\ \hline
+}
+
+%\newcommand{\gramsec}[2]{%
+%	\multicolumn{8}{|c|}{\footnotesize \textbf{#1} — \ar{#2}} \\ \hline
+%}
+
+% Строка спряжения глагола:
+% #1 — Лицо / число, #2 — Местоимение, #3 — Прошедшее,
+% #4 — Настоящее, #5 — Сослагательное (с لَنْ), #6 — Усечённое (с لَمْ),
+% #7 — Повелительное (передавайте --- если нет), #8 — Примечание
+\newcommand{\gramvbentry}[8]{%
+	\scriptsize #8 & 
+	\ifnum\strcmp{\detokenize{#7}}{---}=0 \scriptsize ---\else\ar{#7}\fi & 
+	\ar{#6} & 
+	\ar{#5} & 
+	\ar{#4} & 
+	\ar{#3} & 
+	\ar{#2} & 
+	#1 \\ \hline
+}
+
+% Окружение для таблиц спряжения глаголов
+% Окружение для таблиц спряжения глаголов
+\newenvironment{gramtabvb}{%
+	\par\vspace{0.02cm}%
+	\begingroup
+	\renewcommand{\arraystretch}{1.02}%
+	\setlength{\tabcolsep}{3.5pt}%
+	\noindent
+	\tabular{|
+		>{\raggedright\arraybackslash}m{3.6cm} |
+		>{\centering\arraybackslash}m{3.2cm} |
+		>{\centering\arraybackslash}m{3.8cm} |
+		>{\centering\arraybackslash}m{3.8cm} |
+		>{\centering\arraybackslash}m{3.6cm} |
+		>{\centering\arraybackslash}m{3.4cm} |
+		>{\centering\arraybackslash}m{2.5cm} |
+		>{\centering\arraybackslash}m{1.8cm}|}
+	\gramheadvb
+}{%
+	\endtabular
+	\endgroup
+	\par\vspace{0.02cm}%
+}
+
+% Примечание под грамматической таблицей
+\newcommand{\gramnote}[1]{%
+	\noindent
+	{\scriptsize\linespread{0.9}\selectfont\textit{Примечание: #1}\par}
+}
+
