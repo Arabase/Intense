@@ -1,25 +1,26 @@
 import asyncio
 import hashlib
-import io
 import re
-import time
+import sqlite3
+import tempfile
+import zipfile
 from pathlib import Path
 import edge_tts
 import genanki
 from PIL import Image
-import requests
 
 # === НАСТРОЙКИ ===
-PIXABAY_API_KEY = "ТВОЙ API КЛЮЧ"
-
 VOCAB_DIR = Path("src/vocabulary")
 AUDIO_DIR = Path("audio_cache")
 IMAGE_DIR = Path("image_cache")
 OUTPUT_APKG = Path("Arabase_Vocabulary.apkg")
 
-# Номера тем, для которых нужно автоматически искать картинки
-#IMAGE_THEMES = {1, 2, 3, 5, 6, 7, 8, 13, 14}
-IMAGE_THEMES = set()
+# Номера тем, для которых нужны картинки
+IMAGE_THEMES = {1, 2, 3, 5, 6, 7, 8, 13, 14}
+#IMAGE_THEMES = set()
+
+# укажите нужные номера; пустое множество — брать все
+TARGET_THEMES = {1, 2}
 
 # Настройки голоса (мужской диктор)
 VOICE = "ar-SA-HamedNeural"
@@ -32,7 +33,6 @@ DECK_ID = 2094817263
 
 # CSS-стили карточки
 CARD_CSS = """
-#@import url('https://googleapis.com');
 @import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap');
 
 .card {
@@ -51,8 +51,8 @@ CARD_CSS = """
 }
 
 .meta-header {
-  font-size: 16px;
   font-weight: 500;
+  font-size: 16px;
   color: #374151;
   margin-bottom: 18px;
   padding-bottom: 8px;
@@ -225,9 +225,9 @@ ARABIC_MODEL = genanki.Model(
                 <hr id="answer">
                 <div class="arabic-main">{{Арабский_Осн}}</div>
                 <div class="audio-btn">{{Аудио_Осн}}</div>
-                {{#Арабский_Доп}}
                   <div class="arabic-alt">
                     <span class="alt-label">(мн. / ж. / масдар)</span> {{Арабский_Доп}}
+                {{#Арабский_Доп}}
                   </div>
                   <div class="audio-btn">{{Аудио_Доп}}</div>
                 {{/Арабский_Доп}}
@@ -281,20 +281,13 @@ def clean_for_tts(text):
     if not text or text == "---":
         return ""
 
+
     text = re.sub(r"\\sep\s*(?:\{\})?", " ، ", text)
     text = re.sub(r"\\vb\{([^{}]+)\}\{([^{}]+)\}", r"\1 ، \2", text)
     text = re.sub(r"\\ar\{([^{}]+)\}", r"\1", text)
     text = re.sub(r"<[^>]+>", "", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text
-
-def extract_search_query(translation):
-    """Выделяет главное слово из русского перевода для точного поиска на Pixabay."""
-    # Убираем уточнения в скобках: "вытяжка (кухонная)" -> "вытяжка"
-    clean = re.sub(r"\([^)]*\)", "", translation)
-    # Берём первый вариант до запятой или слеша: "духовка, печь" -> "духовка"
-    clean = re.split(r"[,/]", clean)[0].strip()
-    return clean
 
 def make_tag(text):
     """Формирует валидный тег Anki без пробелов."""
@@ -334,71 +327,8 @@ async def generate_all_audios(tasks_dict):
     ]
     await asyncio.gather(*coros)
 
-def download_pixabay_images(image_tasks):
-    """Скачивает и сжимает картинки через Pixabay API с соблюдением лимита запросов."""
-    if not image_tasks:
-        print("Новых картинок для скачивания нет.")
-        return
-
-    if not PIXABAY_API_KEY or "ВСТАВЬТЕ" in PIXABAY_API_KEY:
-        print("Внимание: API-ключ Pixabay не указан. Поиск картинок пропущен.")
-        return
-
-    total = len(image_tasks)
-    print(f"Поиск и загрузка {total} картинок через Pixabay...")
-    session = requests.Session()
-
-    for idx, (fpath, query) in enumerate(image_tasks.items(), 1):
-        try:
-            params = {
-                "key": PIXABAY_API_KEY,
-                "q": query,
-                "lang": "ru",
-                "image_type": "vector",
-                "safesearch": "true",
-                "per_page": 3,
-            }
-            resp = session.get("https://pixabay.com/api/", params=params, timeout=10)
-            
-            # Если упёрлись в лимит 100 запросов в минуту — ждём и пробуем снова
-            if resp.status_code == 429:
-                print("Пауза 30 сек (лимит запросов Pixabay)...")
-                time.sleep(30)
-                resp = session.get("https://pixabay.com/api/", params=params, timeout=10)
-
-            if resp.status_code != 200 or not resp.text.strip():
-                print(f"Пропуск '{query}': сервер вернул код {resp.status_code}")
-                continue
-
-            data = resp.json()
-
-
-            data = resp.json()
-            hits = data.get("hits", [])
-
-            if hits:
-                img_url = hits[0].get("webformatURL")
-                img_resp = session.get(img_url, timeout=10)
-                
-                # Сжимаем изображение до ширины 400px для экономии места
-                img = Image.open(io.BytesIO(img_resp.content)).convert("RGB")
-                img.thumbnail((400, 400))
-                img.save(fpath, "JPEG", quality=80, optimize=True)
-            else:
-                # Создаём пустой файл-маркер, чтобы не искать это слово повторно
-                fpath.touch()
-
-        except Exception as e:
-            print(f"Ошибка при поиске '{query}': {e}")
-
-        if idx % 25 == 0 or idx == total:
-            print(f"Обработано картинок: {idx} / {total}")
-
-        # Небольшая пауза (~90 запросов в минуту, чтобы не превысить лимит Pixabay)
-        time.sleep(0.65)
-
-def parse_tex_file(filepath):
     """Парсит .tex файл и возвращает список словарей с данными карточек."""
+def parse_tex_file(filepath):
     content = filepath.read_text(encoding="utf-8")
     content = re.sub(r"(?<!\\)%.*", "", content)
 
@@ -466,12 +396,58 @@ def parse_tex_file(filepath):
                     "file_main": get_audio_filename(tts_main),
                     "file_alt": get_audio_filename(tts_alt),
                     "img_file": img_filename,
-                    "search_query": extract_search_query(translation) if need_image else "",
                     "tag": full_tag,
+                    "theme_int": theme_int,
+                    "theme_ru": theme_ru,
                 })
             pos = next_pos
 
     return entries
+
+def write_ordered_apkg(package, output_path):
+    """Сохраняет .apkg и переупорядочивает карточки строго по темам (T1 -> T2 -> ...)."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_apkg = Path(tmpdir) / "temp.apkg"
+        package.write_to_file(tmp_apkg)
+
+        with zipfile.ZipFile(tmp_apkg, "r") as zin:
+            zin.extractall(tmpdir)
+
+        db_path = Path(tmpdir) / "collection.anki2"
+        conn = sqlite3.connect(db_path)
+        cur = conn.cursor()
+
+        # Получаем ID карточек, тип шаблона (ord: 0 = Араб->Рус, 1 = Рус->Араб) и поля записи
+        rows = cur.execute("""
+            SELECT c.id, c.ord, n.flds
+            FROM cards c
+            JOIN notes n ON c.nid = n.id
+        """).fetchall()
+
+        # Сортируем: сначала по номеру темы, затем по номеру слова внутри темы, затем по направлению
+        def sort_key(row):
+            card_ord = row[1]
+            note_id = row[2].split("\x1f")[0]  # Первое поле: ID (например, T1_15)
+            m = re.match(r"T(\d+)_(\d+)", note_id)
+            if m:
+                return (int(m.group(1)), int(m.group(2)), card_ord)
+            return (999, 999, card_ord)
+
+        rows.sort(key=sort_key)
+
+        # Записываем новый порядковый номер (due) для каждой карточки
+        for new_due, (card_id, _, _) in enumerate(rows, start=1):
+            cur.execute("UPDATE cards SET due = ? WHERE id = ?", (new_due, card_id))
+
+        conn.commit()
+        conn.close()
+
+        # Переупаковываем обратно в итоговый .apkg
+        with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as zout:
+            for item in Path(tmpdir).iterdir():
+                if item.name != "temp.apkg":
+                    zout.write(item, item.name)
+
 
 def main():
     if not VOCAB_DIR.exists():
@@ -484,11 +460,17 @@ def main():
 
     for tex_file in sorted(VOCAB_DIR.glob("*.tex")):
         file_entries = parse_tex_file(tex_file)
-        all_entries.extend(file_entries)
-        print(f"Обработан {tex_file.name}: {len(file_entries)} записей")
+        if TARGET_THEMES:
+            file_entries = [e for e in file_entries if e["theme_int"] in TARGET_THEMES]
+        if file_entries:
+            all_entries.extend(file_entries)
+            print(f"Обработан {tex_file.name}: {len(file_entries)} записей")
+
+    if not all_entries:
+        print("Нет записей для выбранных тем. Проверьте TARGET_THEMES.")
+        return
 
     audio_tasks = {}
-    image_tasks = {}
     media_files = set()
 
     for item in all_entries:
@@ -500,41 +482,40 @@ def main():
                 if not fpath.exists() or fpath.stat().st_size == 0:
                     audio_tasks[fpath] = item[text_key]
 
-        if item["img_file"]:
-            img_path = IMAGE_DIR / item["img_file"]
-            if not img_path.exists():
-                image_tasks[img_path] = item["search_query"]
-
     # 1. Генерируем аудио
     asyncio.run(generate_all_audios(audio_tasks))
 
-    # 2. Скачиваем картинки
-    download_pixabay_images(image_tasks)
-
-    # 3. Собираем колоду Anki
-    deck = genanki.Deck(DECK_ID, "Арабско-Русский Интенсив (Arabase)")
+    # 2. Собираем подколоды Anki
+    decks = {}
     added_images_count = 0
 
     for item in all_entries:
         sound_main = f"[sound:{item['file_main']}]" if item["file_main"] else ""
         sound_alt = f"[sound:{item['file_alt']}]" if item["file_alt"] else ""
         img_html = ""
+
+        # Проверяем локальную картинку в image_cache (только если тема в IMAGE_THEMES и не глагол)
         if item["img_file"]:
-            img_path = IMAGE_DIR / item["img_file"]
-            # Добавляем картинку, только если файл существует и не пустой (размер > 0)
-            if img_path.exists() and img_path.stat().st_size > 0:
+            base_stem = Path(item["img_file"]).stem  # например, arabase_img_T1_15
+            found_img = None
+            for ext in (".jpg", ".jpeg", ".png", ".webp"):
+                candidate = IMAGE_DIR / f"{base_stem}{ext}"
+                if candidate.exists() and candidate.stat().st_size > 0:
+                    found_img = candidate
+                    break
+
+            if found_img:
                 try:
-                    with Image.open(img_path) as im:
-                        # Сжимаем, если картинка больше 400px или сохранена не в JPEG
+                    with Image.open(found_img) as im:
                         if im.width > 400 or im.height > 400 or im.format != "JPEG":
                             rgb_im = im.convert("RGB")
                             rgb_im.thumbnail((400, 400))
-                            rgb_im.save(img_path, "JPEG", quality=80, optimize=True)
+                            rgb_im.save(found_img, "JPEG", quality=80, optimize=True)
                 except Exception as e:
-                    print(f"Не удалось обработать картинку {img_path.name}: {e}")
+                    print(f"Не удалось обработать картинку {found_img.name}: {e}")
 
-                img_html = f'<img src="{item["img_file"]}">'
-                media_files.add(str(img_path))
+                img_html = f'<img src="{found_img.name}">'
+                media_files.add(str(found_img))
                 added_images_count += 1
 
         anki_note = genanki.Note(
@@ -554,11 +535,17 @@ def main():
             tags=[item["tag"]],
             guid=genanki.guid_for(item["id"]),
         )
-        deck.add_note(anki_note)
+        num = item["theme_int"]
+        name = item["theme_ru"] or "Общее"
+        d_title = f"Арабско-Русский Интенсив::{num:02d}. {name}" if num > 0 else f"Арабско-Русский Интенсив::{name}"
+        if d_title not in decks:
+            decks[d_title] = genanki.Deck(DECK_ID + num, d_title)
+        decks[d_title].add_note(anki_note)
 
-    package = genanki.Package(deck)
+    package = genanki.Package(list(decks.values()))
     package.media_files = sorted(media_files)
-    package.write_to_file(OUTPUT_APKG)
+    write_ordered_apkg(package, OUTPUT_APKG)
+
     print(f"\nГотово! Записей: {len(all_entries)} | Картинок добавлено: {added_images_count}")
     print(f"Пакет сохранён: {OUTPUT_APKG.resolve()}")
 
