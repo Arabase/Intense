@@ -17,7 +17,7 @@ OUTPUT_APKG = Path("Arabase_Vocabulary.apkg")
 
 # Номера тем, для которых нужны картинки
 #IMAGE_THEMES = {1, 2, 3, 5, 6, 7, 8, 13, 14}
-IMAGE_THEMES = {1}
+IMAGE_THEMES = {1, 2}
 #IMAGE_THEMES = set()
 
 # укажите нужные номера; пустое множество — брать все
@@ -27,7 +27,7 @@ TARGET_THEMES = {1}
 VOICE_AR = "ar-SA-HamedNeural"
 VOICE_RU = "ru-RU-DmitryNeural"
 SPEECH_RATE = "+0%"
-CONCURRENCY_LIMIT = 12
+CONCURRENCY_LIMIT = 7
 
 # Фиксированные ID модели и колоды
 MODEL_ID = 1847293015
@@ -187,6 +187,10 @@ ARABIC_MODEL = genanki.Model(
         {"name": "Аудио_Доп"},
         {"name": "Картинка"},
         {"name": "Аудио_Рус"},
+        {"name": "Reserved_12"},
+        {"name": "Reserved_13"},
+        {"name": "Reserved_14"},
+        {"name": "Reserved_15"},
     ],
     templates=[
         {
@@ -230,9 +234,9 @@ ARABIC_MODEL = genanki.Model(
                 <hr id="answer">
                 <div class="arabic-main">{{Арабский_Осн}}</div>
                 <div class="audio-btn">{{Аудио_Осн}}</div>
+                {{#Арабский_Доп}}
                   <div class="arabic-alt">
                     <span class="alt-label">(мн. / ж. / масдар)</span> {{Арабский_Доп}}
-                {{#Арабский_Доп}}
                   </div>
                   <div class="audio-btn">{{Аудио_Доп}}</div>
                 {{/Арабский_Доп}}
@@ -289,13 +293,12 @@ def clean_for_tts(raw):
     s = re.sub(r"\\ar\{([^{}]+)\}", r"\1", s)
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s)).strip()
 
-
 def clean_ru_for_tts(raw):
     if not raw or raw == "---":
         return ""
     s = re.sub(r"\\ar\{[^{}]+\}", "", raw)
+    s = re.sub(r"\([^()]*\)", "", s)
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s)).strip()
-
 
 def get_audio_filename(phrase, speaker):
     if not phrase:
@@ -303,13 +306,24 @@ def get_audio_filename(phrase, speaker):
     tag = hashlib.md5(f"{speaker}:{SPEECH_RATE}:{phrase}".encode()).hexdigest()[:12]
     return f"arabase_{tag}.mp3"
 
-
 async def generate_single_audio(sem, phrase, speaker, dest, done, total):
     async with sem:
-        await edge_tts.Communicate(phrase, speaker, rate=SPEECH_RATE).save(str(dest))
-        done[0] += 1
-        if done[0] % 50 == 0 or done[0] == total:
-            print(f"Озвучено файлов: {done[0]} / {total}")
+        for attempt in range(1, 6):
+            try:
+                tts = edge_tts.Communicate(
+                    phrase, speaker, rate=SPEECH_RATE, max_retries=3, retry_delay=2.0
+                )
+                await tts.save(str(dest))
+                await asyncio.sleep(0.35)
+                done[0] += 1
+                print(f"[{done[0]}/{total}] {speaker}: {phrase[:30]}", flush=True)
+                return
+            except Exception as e:
+                if attempt == 5:
+                    print(f"[ОШИБКА] '{phrase}' ({speaker}): {e}", flush=True)
+                else:
+                    print(f"[Повтор {attempt}/4] Ждём {2 ** attempt}с для '{phrase[:20]}'...", flush=True)
+                    await asyncio.sleep(2 ** attempt)
 
 
 async def generate_all_audios(queue):
@@ -505,6 +519,10 @@ def main():
                 sound_alt,
                 img_html,
                 sound_ru,
+                "",
+                "",
+                "",
+                "",
             ],
             tags=[item["tag"]],
             guid=genanki.guid_for(item["id"]),

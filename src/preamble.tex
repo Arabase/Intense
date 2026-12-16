@@ -103,8 +103,13 @@
 % #4 — Перевод
 % #5 — Примечание (передавайте --- если примечания нет)
 \newcommand{\vocabentry}[5]{%
-	#1 & \ifnum\strcmp{\detokenize{#2}}{---}=0 \textrussian{---}\else\ar{#2}\fi & \ar{#3} & #4 & \scriptsize #5 \\ \hline
+	#1 & 
+	\ifnum\strcmp{\detokenize{#2}}{---}=0 \textrussian{---}\else\ar{#2}\fi & 
+	\ifnum\strcmp{\detokenize{#3}}{---}=0 \textrussian{---}\else\ar{#3}\fi & 
+	#4 & 
+	\scriptsize #5 \\ \hline
 }
+
 \newcolumntype{V}{|>{\centering\arraybackslash}m{0.6cm} | % 1. №
 	>{\centering\arraybackslash}m{4.1cm} | % 2. Мн. число / Жен. р. / Масдар
 	>{\centering\arraybackslash}m{4.1cm} | % 3. Ед. число / Муж. р. / Глагол

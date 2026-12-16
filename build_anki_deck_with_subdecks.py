@@ -16,11 +16,12 @@ IMAGE_DIR = Path("image_cache")
 OUTPUT_APKG = Path("Arabase_Vocabulary.apkg")
 
 # Номера тем, для которых нужны картинки
-IMAGE_THEMES = {1, 2, 3, 5, 6, 7, 8, 13, 14}
+#IMAGE_THEMES = {1, 2, 3, 5, 6, 7, 8, 13, 14}
+IMAGE_THEMES = {1}
 #IMAGE_THEMES = set()
 
 # укажите нужные номера; пустое множество — брать все
-TARGET_THEMES = {1, 2}
+TARGET_THEMES = {1}
 
 # Настройки голоса (мужской диктор)
 VOICE = "ar-SA-HamedNeural"
@@ -225,9 +226,9 @@ ARABIC_MODEL = genanki.Model(
                 <hr id="answer">
                 <div class="arabic-main">{{Арабский_Осн}}</div>
                 <div class="audio-btn">{{Аудио_Осн}}</div>
+                {{#Арабский_Доп}}
                   <div class="arabic-alt">
                     <span class="alt-label">(мн. / ж. / масдар)</span> {{Арабский_Доп}}
-                {{#Арабский_Доп}}
                   </div>
                   <div class="audio-btn">{{Аудио_Доп}}</div>
                 {{/Арабский_Доп}}
@@ -327,8 +328,8 @@ async def generate_all_audios(tasks_dict):
     ]
     await asyncio.gather(*coros)
 
-    """Парсит .tex файл и возвращает список словарей с данными карточек."""
 def parse_tex_file(filepath):
+    """Парсит .tex файл и возвращает список словарей с данными карточек."""
     content = filepath.read_text(encoding="utf-8")
     content = re.sub(r"(?<!\\)%.*", "", content)
 
