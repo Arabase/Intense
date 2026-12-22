@@ -7,6 +7,12 @@
 \usepackage{polyglossia}
 \usepackage{amssymb} % Для символа чекбокса \square
 \usepackage{pdflscape} % Для альбомных грамматических таблиц
+\usepackage{xcolor}
+
+% Насыщенный тёмно-бордовый цвет: отлично читается, не расходует лишний тонер
+\definecolor{affixcolor}{HTML}{8B0000}
+% Макрос для выделения приставки или суффикса в арабском тексте
+\newcommand{\aff}[1]{\textcolor{affixcolor}{#1}}
 
 \setdefaultlanguage{russian}
 \setotherlanguage{arabic}
@@ -33,6 +39,8 @@
 }
 
 \newcommand{\ar}[1]{\textarabic{\textbf{#1}}}
+\newcommand{\ru}[1]{\textrussian{\textnormal{#1}}}
+\newcommand{\arp}[1]{\ru{)}#1\ru{(}}
 \newcommand{\sep}{\textrussian{\,/\,}}
 % Макрос для глаголов: сначала Настоящее (слева), затем Прошедшее (справа)
 \newcommand{\vb}[2]{\ar{#1} \sep{} \ar{#2}}
@@ -247,7 +255,7 @@
 \newenvironment{gramtabvb}{%
 	\par\vspace{0.02cm}%
 	\begingroup
-	\renewcommand{\arraystretch}{1.02}%
+	\renewcommand{\arraystretch}{0.94}%
 	\setlength{\tabcolsep}{3.5pt}%
 	\noindent
 	\tabular{|

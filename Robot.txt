@@ -33,7 +33,16 @@ https://github.com/Arabase/Intense/blob/intense/src/grammar/03_4_DefectiveVerbWa
 https://github.com/Arabase/Intense/blob/intense/src/grammar/03_5_DefectiveVerbYa.tex
 https://github.com/Arabase/Intense/blob/intense/src/grammar/03_6_DefectiveVerbAlif.tex
 https://github.com/Arabase/Intense/blob/intense/src/grammar/03_7_DoubledVerb.tex
+https://github.com/Arabase/Intense/blob/intense/src/grammar/03_8_HamzatedVerbFa.tex
+https://github.com/Arabase/Intense/blob/intense/src/grammar/03_9_HamzatedVerbAyn.tex
+https://github.com/Arabase/Intense/blob/intense/src/grammar/03_10_HamzatedVerbLam.tex
+https://github.com/Arabase/Intense/blob/intense/src/grammar/03_11_PassiveVoice.tex
 https://github.com/Arabase/Intense/blob/intense/src/grammar/04_DerivedNouns.tex
 https://github.com/Arabase/Intense/blob/intense/src/grammar/05_PronounsAndDemonstratives.tex
 https://github.com/Arabase/Intense/blob/intense/src/grammar/06_GenderAndNumber.tex
 https://github.com/Arabase/Intense/blob/intense/src/grammar/07_Numerals.tex
+https://github.com/Arabase/Intense/blob/intense/src/grammar/08_CasesAndDeclesion.tex
+https://github.com/Arabase/Intense/blob/intense/src/grammar/09_IdafaAndNaat.tex
+https://github.com/Arabase/Intense/blob/intense/src/grammar/10_NominalSentenceAndNawasikh.tex
+https://github.com/Arabase/Intense/blob/intense/src/grammar/11_PrepositionsAndParticles.tex
+https://github.com/Arabase/Intense/blob/intense/src/grammar/12_NegationAndConditions.tex
